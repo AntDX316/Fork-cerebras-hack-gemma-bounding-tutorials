@@ -97,3 +97,4 @@ node scripts/smoke-test.mjs
 Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · framer-motion · zod · `@cerebras/cerebras_cloud_sdk` · `exa-js`. Cloud-only, single deployable (Vercel-ready).
 
 Run the Rust Exa search probe from the repository root with `cargo run --locked --manifest-path scripts/probe-exa/Cargo.toml`. It reads EXA_API_KEY from the environment or .env.local.
+`cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml` runs the ten Cerebras reasoning comparisons using CEREBRAS_API_KEYS or CEREBRAS_API_KEY.
