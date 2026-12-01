@@ -1,4 +1,5 @@
 import "server-only";
+import { repairJson } from "./repair";
 import Cerebras from "@cerebras/cerebras_cloud_sdk";
 import { env, type ReasoningEffort } from "@/lib/env";
 
@@ -147,31 +148,6 @@ function tryParse<T>(s: string): T | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** Repair a truncated JSON fragment by closing dangling strings/brackets. */
-function repairJson(s: string): string {
-  const stack: string[] = [];
-  let inStr = false;
-  let esc = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (inStr) {
-      if (esc) esc = false;
-      else if (c === "\\") esc = true;
-      else if (c === '"') inStr = false;
-      continue;
-    }
-    if (c === '"') inStr = true;
-    else if (c === "{") stack.push("}");
-    else if (c === "[") stack.push("]");
-    else if (c === "}" || c === "]") stack.pop();
-  }
-  let out = s;
-  if (inStr) out += '"';
-  out = out.replace(/,\s*$/, "");
-  for (let i = stack.length - 1; i >= 0; i--) out += stack[i];
-  return out;
 }
 
 /**
