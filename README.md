@@ -69,10 +69,10 @@ The PNG, copy, and JSON actions run entirely in the browser. By default, images 
 
 ```bash
 # Cerebras: text, image passthrough, structured outputs, grounding, reasoning
-node --env-file=.env.local scripts/verify-cerebras.mjs
+cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin verify-cerebras
 
 # Full pipeline against a running server (start `npm run dev` first)
-node scripts/smoke-test.mjs
+cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin smoke-test
 ```
 
 `/api/health` is a live probe (keys configured, text OK, image passthrough OK).

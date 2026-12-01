@@ -1,0 +1,227 @@
+[
+  {
+    "model": "MODEL",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with exactly \"ok\"."
+      }
+    ],
+    "max_completion_tokens": 10,
+    "temperature": 0.2,
+    "top_p": 1
+  },
+  {
+    "model": "MODEL",
+    "max_completion_tokens": 60,
+    "temperature": 0.2,
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "List the main colors you see in this image."
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,IMAGE"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "model": "MODEL",
+    "max_completion_tokens": 400,
+    "temperature": 0.2,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "grounding_set",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "regions"
+          ],
+          "properties": {
+            "regions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "box_2d"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "box_2d": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Locate each distinct colored region. Return box_2d as [y1,x1,y2,x2] integers 0-1000."
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,IMAGE"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "model": "MODEL",
+    "max_completion_tokens": 500,
+    "temperature": 0.2,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "coach_item",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "score",
+            "whatGood",
+            "fix",
+            "facts",
+            "stepOrder",
+            "stepAction",
+            "manualRef"
+          ],
+          "properties": {
+            "score": {
+              "type": "number"
+            },
+            "whatGood": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fix": {
+              "type": "string"
+            },
+            "facts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "stepOrder": {
+              "type": "integer"
+            },
+            "stepAction": {
+              "type": "string"
+            },
+            "manualRef": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Item \"blue square\" at [330,330,660,660]. Rate it 0-10 and give brief coaching JSON."
+          },
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "data:image/png;base64,IMAGE"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "model": "MODEL",
+    "max_completion_tokens": 200,
+    "temperature": 0.2,
+    "reasoning_effort": "none",
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "p",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "renderStyle",
+            "scored"
+          ],
+          "properties": {
+            "renderStyle": {
+              "type": "string",
+              "enum": [
+                "dots",
+                "regions",
+                "steps"
+              ]
+            },
+            "scored": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "For coaching a yoga pose, pick renderStyle and whether to score."
+      }
+    ]
+  }
+]

@@ -1,4 +1,5 @@
 [package]
+default-run = "probe-reasoning"
 name = "probe-reasoning"
 version = "0.1.0"
 edition = "2021"
@@ -8,3 +9,4 @@ publish = false
 ureq = { version = "3", features = ["json"] }
 serde_json = "1"
 dotenvy = "0.15"
+base64 = "0.22"
