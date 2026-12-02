@@ -1,12 +1,17 @@
 use serde_json::{Value, json};
 
 pub(super) fn request(model: &str, input: &Value) -> Option<Value> {
-    let mut parts = vec![json!({"type":"text","text":input["instruction"].as_str()?})];
+    let prompt: Value = serde_json::from_str(include_str!("../prompts/grounding.json")).ok()?;
+    let schema: Value = serde_json::from_str(include_str!("../schemas/grounding.json")).ok()?;
+    let system = prompt["system"]
+        .as_str()?
+        .replace("{target}", input["target"].as_str()?);
+    let mut parts = vec![json!({"type":"text","text":prompt["instruction"]})];
     for image in input["images"].as_array()? {
         parts.push(json!({"type":"image_url","image_url":{"url":image.as_str()?}}));
     }
     Some(
-        json!({"model":model,"max_completion_tokens":2200,"temperature":0,"top_p":1,"reasoning_effort":input["effort"].as_str()?,"response_format":input["schema"],"messages":[{"role":"system","content":input["system"].as_str()?},{"role":"user","content":parts}]}),
+        json!({"model":model,"max_completion_tokens":2200,"temperature":0,"top_p":1,"reasoning_effort":input["effort"].as_str()?,"response_format":schema,"messages":[{"role":"system","content":system},{"role":"user","content":parts}]}),
     )
 }
 
@@ -84,6 +89,27 @@ pub(super) fn regions(text: &str) -> Option<Vec<Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn grounding_request_preserves_target_and_image_order() {
+        let req = request(
+            "fixture",
+            &json!({"target":"wheel $&", "images":["scene","manual"],"effort":"low"}),
+        )
+        .unwrap();
+        assert!(
+            req["messages"][0]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Locate wheel $& in the image.")
+        );
+        let parts = &req["messages"][1]["content"];
+        assert_eq!(parts[1]["image_url"]["url"], "scene");
+        assert_eq!(parts[2]["image_url"]["url"], "manual");
+        assert_eq!(
+            req["response_format"]["json_schema"]["name"],
+            "grounding_set"
+        );
+    }
     #[test]
     fn repairs_truncated_output_and_normalizes_boxes() {
         let v = regions(r#"model output: {"regions":[{"box_2d":["101.5",-3,2000,null]},"#).unwrap();

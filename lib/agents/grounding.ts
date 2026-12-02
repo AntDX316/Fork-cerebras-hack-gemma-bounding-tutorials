@@ -16,7 +16,7 @@ function toBox(arr: unknown): Box2D {
   return [n(a[0]), n(a[1]), n(a[2]), n(a[3])];
 }
 
-/** Vision-Grounding agent — one Gemma call locating up to 8 targets. */
+/** Vision-Grounding agent â€” one Gemma call locating up to 8 targets. */
 export async function ground(
   profile: TaskProfile,
   images: string[],
@@ -29,8 +29,7 @@ export async function ground(
     const response = await fetch(new URL("/internal/grounding", origin), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ system: groundingSystem(profile), instruction: GROUNDING_USER,
-        images, effort, schema: groundingSchema }),
+      body: JSON.stringify({ target: profile.targetDescription, images, effort }),
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`Grounding failed (HTTP ${response.status})`);
