@@ -31,7 +31,7 @@ async fn stage(
 pub(super) async fn handle(
     State(app): State<Arc<Probe>>,
     headers: HeaderMap,
-    Json(input): Json<Value>,
+    body: axum::body::Bytes,
 ) -> Response {
     if headers
         .get("authorization")
@@ -41,6 +41,10 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let input = match analyze_input::parse(&body) {
+        Ok(input) => input,
+        Err(error) => return error.into_response(),
+    };
     let start = chrono::Utc::now().timestamp_millis();
     let Some(images) = input["images"].as_array().filter(|a| !a.is_empty()) else {
         return StatusCode::BAD_REQUEST.into_response();

@@ -1,5 +1,6 @@
 mod agent_output;
 mod analyze;
+mod analyze_input;
 mod annotation;
 mod chat;
 mod coach;
