@@ -5,6 +5,7 @@ mod completions;
 mod finalize;
 mod grounding;
 mod metrics;
+mod overview;
 mod planner;
 mod research;
 mod share;
@@ -174,6 +175,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/internal/finalize", axum::routing::post(finalize::handle))
         .route(
             "/internal/planner",
+            axum::routing::post(completions::handle),
+        )
+        .route(
+            "/internal/overview",
             axum::routing::post(completions::handle),
         )
         .route("/api/health", get(health))

@@ -13,7 +13,7 @@ export interface OverviewOut {
   tip: string;
 }
 
-/** Overview agent — whole-image summary + tip for the GoodPanel. */
+/** Overview agent â€” whole-image summary + tip for the GoodPanel. */
 export async function overview(
   profile: TaskProfile,
   goal: string,
@@ -22,6 +22,20 @@ export async function overview(
   metrics: Metrics,
   effort: ReasoningEffort = "low",
 ): Promise<OverviewOut> {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    const response = await fetch(new URL("/internal/overview", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profile, goal, regions, image, effort }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Overview failed (HTTP ${response.status})`);
+    const result = await response.json();
+    metrics.record("overview", result, result.clientIndex);
+    return result.normalized;
+  }
   const r = await chat({
     messages: [
       { role: "system", content: overviewSystem(profile, goal) },

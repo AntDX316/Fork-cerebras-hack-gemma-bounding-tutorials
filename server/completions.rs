@@ -20,13 +20,14 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
         return StatusCode::BAD_REQUEST.into_response();
     };
     let grounding = req_path == "/internal/grounding";
-    let input = if req_path == "/internal/planner" {
-        let Some(body) = crate::planner::request(&app.model, &input) else {
-            return StatusCode::BAD_REQUEST.into_response();
-        };
-        json!({"body":body})
-    } else if grounding {
-        let Some(body) = crate::grounding::request(&app.model, &input) else {
+    let constructor: Option<fn(&str, &Value) -> Option<Value>> = match req_path.as_str() {
+        "/internal/planner" => Some(crate::planner::request),
+        "/internal/overview" => Some(crate::overview::request),
+        "/internal/grounding" => Some(crate::grounding::request),
+        _ => None,
+    };
+    let input = if let Some(build) = constructor {
+        let Some(body) = build(&app.model, &input) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
         json!({"body":body})
