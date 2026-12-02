@@ -94,7 +94,11 @@ cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin smok
 
 ## Tech
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · framer-motion · zod · `@cerebras/cerebras_cloud_sdk` · `exa-js`. Cloud-only, single deployable (Vercel-ready).
+Rust (Axum and Tokio) serves the APIs, shared pages, and bundled React frontend. Vite builds the TypeScript and Tailwind assets.
+
+### Run with Docker
+
+Put provider settings in `.env.local` and run `docker compose up -d --build`. Open `http://127.0.0.1:3000`. The production image contains the Rust executable and the frontend assets. The Compose service binds to loopback for a reverse proxy and rotates its JSON logs at 10 MB with three files. Set `PUBLIC_ORIGIN` to the external HTTPS origin when serving shared links behind a proxy.
 
 Run the Rust Exa search probe from the repository root with `cargo run --locked --manifest-path scripts/probe-exa/Cargo.toml`. It reads EXA_API_KEY from the environment or .env.local.
 `cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml` runs the ten Cerebras reasoning comparisons using CEREBRAS_API_KEYS or CEREBRAS_API_KEY.
