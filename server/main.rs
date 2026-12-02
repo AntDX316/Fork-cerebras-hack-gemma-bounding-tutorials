@@ -1,3 +1,4 @@
+mod chat;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -64,10 +65,13 @@ impl Probe {
         ))
     }
     fn limit(&self, ip: &str, now: u64) -> Option<u64> {
+        self.limit_window(ip, now, 6, 600000)
+    }
+    fn limit_window(&self, ip: &str, now: u64, max: u32, window: u64) -> Option<u64> {
         let mut entries = self.limits.lock().unwrap();
         entries.retain(|_, (_, end)| *end > now);
-        let (count, end) = entries.entry(ip.into()).or_insert((0, now + 600000));
-        if *count >= 6 {
+        let (count, end) = entries.entry(ip.into()).or_insert((0, now + window));
+        if *count >= max {
             return Some(*end);
         }
         *count += 1;
@@ -155,6 +159,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = listener.local_addr()?;
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/api/chat", axum::routing::post(chat::handle))
         .with_state(Arc::new(Probe::new()));
     let server = axum::serve(listener, app);
     if mode == "health" {

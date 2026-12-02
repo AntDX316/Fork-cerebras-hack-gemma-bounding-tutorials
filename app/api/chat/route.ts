@@ -22,6 +22,17 @@ const bodySchema = z.object({
  * Streams plain-text tokens so the UI shows Cerebras speed live.
  */
 export async function POST(req: NextRequest) {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  if (origin) {
+    const headers = new Headers();
+    for (const name of ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"]) {
+      const value = req.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return fetch(new URL("/api/chat", origin), {
+      method: "POST", headers, body: req.body, duplex: "half", signal: req.signal,
+    } as RequestInit);
+  }
   // Public surface (the shared /s page exposes this) — cap per-IP usage so an
   // anonymous visitor can't burn Cerebras quota.
   const limited = rateLimit(req, { keyPrefix: "chat", limit: 20, windowMs: 60_000 });
