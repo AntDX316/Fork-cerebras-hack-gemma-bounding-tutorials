@@ -160,12 +160,12 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     const response = await fetch(new URL("/internal/finalize", origin), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profile, items, overview: "ov" in ovSettled ? ovSettled.ov : undefined }),
+      body: JSON.stringify({ profile, items, records: metrics.records, startedAt: start, overview: "ov" in ovSettled ? ovSettled.ov : undefined }),
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`Analysis finalization failed (HTTP ${response.status})`);
     const result = await response.json();
-    const speed = metrics.build(Date.now() - start, clientCount());
+    const speed = result.speed;
     audit({ mode: profile.title, presetId: req.presetId, regionCount: regions.length, speed });
     return { ...result, profile, speed, warnings: warnings.length ? warnings : undefined };
   }

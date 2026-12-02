@@ -13,8 +13,21 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let records = input["records"].as_array();
+    let start = input["startedAt"].as_u64();
+    let key_count = app.keys.len() as u64;
+    let records = records.cloned();
     match finalize(input) {
-        Some(result) => Json(result).into_response(),
+        Some(mut result) => {
+            if let (Some(records), Some(start)) = (records, start) {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
+                result["speed"] = metrics::report(&records, now.saturating_sub(start), key_count);
+            }
+            Json(result).into_response()
+        }
         None => StatusCode::BAD_REQUEST.into_response(),
     }
 }

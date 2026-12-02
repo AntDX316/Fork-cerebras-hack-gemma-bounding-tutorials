@@ -16,6 +16,10 @@ export class Metrics {
     this.recs.push({ agent, usage: r.usage, timeInfo: r.timeInfo, clientIndex });
   }
 
+  get records(): readonly Rec[] {
+    return this.recs;
+  }
+
   build(wallClockMs: number, keyCount: number): SpeedReport {
     const sum = (f: (r: Rec) => number) => this.recs.reduce((a, r) => a + f(r), 0);
     const completionTokens = sum((r) => r.usage.completion_tokens ?? 0);

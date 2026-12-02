@@ -4,6 +4,7 @@ mod chat;
 mod completions;
 mod finalize;
 mod grounding;
+mod metrics;
 mod research;
 mod share;
 use axum::{
