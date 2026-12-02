@@ -2,6 +2,7 @@ mod agent_output;
 mod chat;
 mod completions;
 mod grounding;
+mod research;
 mod share;
 use axum::{
     Json, Router,
@@ -165,6 +166,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = listener.local_addr()?;
     let state = Arc::new(Probe::new());
     let app = Router::new()
+        .route("/internal/research", axum::routing::post(research::handle))
         .route("/api/health", get(health))
         .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))

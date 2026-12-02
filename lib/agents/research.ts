@@ -15,6 +15,22 @@ export async function research(
   profile: TaskProfile,
 ): Promise<ResearchResult | undefined> {
   const intent = (goal || profile.title).toLowerCase();
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    try {
+      const response = await fetch(new URL("/internal/research", origin), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ label: region.label, intent }),
+        cache: "no-store",
+      });
+      if (response.status === 200) return await response.json();
+    } catch {
+      // Research is optional when the search provider is unavailable.
+    }
+    return undefined;
+  }
   const seen = new Set<string>();
   const query = `${region.label} ${intent}`
     .toLowerCase()
