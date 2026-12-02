@@ -1,12 +1,12 @@
-# Visual Coach — Gemma 4 (31B) on Cerebras
+# Visual Coach â€” Gemma 4 (31B) on Cerebras
 
-Point your camera (or upload a photo) at **anything** and get **instant on-image guidance** — labeled
+Point your camera (or upload a photo) at **anything** and get **instant on-image guidance** â€” labeled
 dots / boxes / numbered steps, scores, color-coding, and "what you're doing well + how to fix it"
-tooltips — instead of a wall of text. Built for the **Cerebras × Google DeepMind Gemma 4 hackathon**.
+tooltips â€” instead of a wall of text. Built for the **Cerebras Ã— Google DeepMind Gemma 4 hackathon**.
 
 The four examples (posture, fridge/nutrition, assembly/repair, gym) are just **presets**. There are no
 fixed categories: a **Planner agent** reads your goal + image and designs the overlay on the fly, so it
-works for bike repair, wiring, plating a dish, plant health — whatever you point it at.
+works for bike repair, wiring, plating a dish, plant health â€” whatever you point it at.
 
 > Powered by `gemma-4-31b` on Cerebras. Cerebras's ultra-fast inference is what makes the overlays feel
 > instant and lets the per-item coaching run in a parallel fan-out.
@@ -14,25 +14,27 @@ works for bike repair, wiring, plating a dish, plant health — whatever you poi
 ## How it works (multi-agent pipeline)
 
 ```
-photo / webcam frame (base64, in-memory only — never uploaded to any host)
-        │  POST /api/analyze
-        ▼
+photo / webcam frame (base64, in-memory only â€” never uploaded to any host)
+        â”‚  POST /api/analyze
+        â–¼
 ORCHESTRATOR  (lib/agents/orchestrator.ts)
-  1. PLANNER      → TaskProfile (renderStyle, scored?, sequence?, research?, targetDescription)
-  2. GROUNDING    → regions[] with box_2d [y1,x1,y2,x2] on a 0..1000 grid
+  1. PLANNER      â†’ TaskProfile (renderStyle, scored?, sequence?, research?, targetDescription)
+  2. GROUNDING    â†’ regions[] with box_2d [y1,x1,y2,x2] on a 0..1000 grid
   3. FAN-OUT per region, round-robin across API keys (the speed showcase):
-        RESEARCH (Exa, optional)  →  COACH (score + what's good + fix + facts)
-  4. SEQUENCER    → orders steps for "steps" mode
-  5. OVERVIEW     → whole-image summary + tip + overall score
-        ▼
-AnalyzeResult → SVG/HTML overlay (dots, regions, tooltips, step timeline) + live Cerebras speed HUD
+        RESEARCH (Exa, optional)  â†’  COACH (score + what's good + fix + facts)
+  4. SEQUENCER    â†’ orders steps for "steps" mode
+  5. OVERVIEW     â†’ whole-image summary + tip + overall score
+        â–¼
+AnalyzeResult â†’ SVG/HTML overlay (dots, regions, tooltips, step timeline) + live Cerebras speed HUD
 ```
 
-- **Track 1 (Multi-Agent + Multimodal):** Planner → Grounding → Coach×N → Research → Sequencer → Overview, coordinated with a parallel fan-out.
+- **Track 1 (Multi-Agent + Multimodal):** Planner â†’ Grounding â†’ CoachÃ—N â†’ Research â†’ Sequencer â†’ Overview, coordinated with a parallel fan-out.
 - **Track 3 (Enterprise):** the assembly/repair preset is the field-service / training use case. `/api/analyze` is stateless, returns strict structured JSON, and persists no images (optional audit log via `AUDIT_LOG=1`).
 - **Track 2 (People's Choice):** the speed HUD (tokens/sec, TTFT, parallel calls) is the demo money-shot.
 
 ## Setup
+
+Local development requires Cargo and Deno 2.9 alongside npm for dependency installation.
 
 ```bash
 npm install
@@ -52,7 +54,7 @@ npm run dev                   # http://localhost:3000
 | `BLOB_READ_WRITE_TOKEN` | optional Vercel Blob token for public share links; Vercel sets this when you attach a Blob store |
 | `AUDIT_LOG` | `1` to log per-request mode/tokens/latency (no images, no PII) |
 
-Secrets stay server-side — the browser only ever calls `/api/*`.
+Secrets stay server-side â€” the browser only ever calls `/api/*`.
 
 ### Export and sharing
 
@@ -82,19 +84,19 @@ cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin smok
 1. Pick a preset **or** type any goal (e.g. "adjust my bike derailleur").
 2. Upload a photo (1st = scene, optional 2nd = manual/reference) **or** use the webcam (snapshot or live).
 3. Hover the dots/boxes for guidance; "steps" tasks get a play/scrub timeline.
-4. Ask a follow-up — answers stream token-by-token.
+4. Ask a follow-up â€” answers stream token-by-token.
 
 ## Implementation notes / gotchas (verified against the live API)
 
-- **Coordinates:** Gemma emits boxes as `[y1, x1, y2, x2]` integers normalized to a **0..1000 grid** (each axis independent). The stage sizes its container to the image's aspect ratio so these map straight to CSS percentages — no letterboxing math.
+- **Coordinates:** Gemma emits boxes as `[y1, x1, y2, x2]` integers normalized to a **0..1000 grid** (each axis independent). The stage sizes its container to the image's aspect ratio so these map straight to CSS percentages â€” no letterboxing math.
 - **Native SDK base URL:** `@cerebras/cerebras_cloud_sdk` appends `/v1` itself (and auto-reads `CEREBRAS_BASE_URL`); a value ending in `/v1` doubles to `/v1/v1`. We strip it in `lib/cerebras/client.ts`.
-- **Structured outputs:** strict mode requires `additionalProperties: false` and all keys in `required` on every object, and **rejects `minItems`/`maxItems`** — array lengths are coerced in code.
-- **Images:** base64 data URIs only (no hosted URLs), ≤5 per request; downscaled to ~1024px client-side.
+- **Structured outputs:** strict mode requires `additionalProperties: false` and all keys in `required` on every object, and **rejects `minItems`/`maxItems`** â€” array lengths are coerced in code.
+- **Images:** base64 data URIs only (no hosted URLs), â‰¤5 per request; downscaled to ~1024px client-side.
 - **Reasoning:** structured calls use `reasoning_effort: none` for reliability + speed (reasoning can consume the token budget and empty out `content`).
 
 ## Tech
 
-Rust (Axum and Tokio) serves the APIs, shared pages, and bundled React frontend. Vite builds the TypeScript and Tailwind assets.
+Rust (Axum and Tokio) serves the APIs, shared pages, and bundled React frontend. Vite runs under Deno and uses the Rust-based Rolldown bundler to package the frontend.
 
 ### Run with Docker
 

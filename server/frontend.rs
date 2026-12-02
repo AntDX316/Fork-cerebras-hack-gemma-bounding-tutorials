@@ -30,7 +30,7 @@ async fn shared(
         .and_then(|m| m["ogUrl"].as_str())
         .or(legacy.map(String::as_str));
     let mut tags = format!(
-        "<title>{} · Visual Coach</title><meta property=\"og:title\" content=\"{}\"><meta name=\"twitter:title\" content=\"{}\"><meta name=\"twitter:card\" content=\"summary_large_image\">",
+        "<title>{} Â· Visual Coach</title><meta property=\"og:title\" content=\"{}\"><meta name=\"twitter:title\" content=\"{}\"><meta name=\"twitter:card\" content=\"summary_large_image\">",
         escape(&title),
         escape(&title),
         escape(&title)
@@ -45,7 +45,7 @@ async fn shared(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     Html(
-        html.replace("<title>Visual Coach · Gemma 4 on Cerebras</title>", &tags)
+        html.replace("<title>Visual Coach Â· Gemma 4 on Cerebras</title>", &tags)
             .replace(
                 "</head>",
                 &format!(
@@ -113,8 +113,11 @@ pub(super) async fn serve(args: Vec<String>, dev: bool) -> Result<(), Box<dyn st
         .with_state(Arc::new(Probe::new()));
     if dev {
         let origin = format!("http://{}", listener.local_addr()?);
-        let mut vite = tokio::process::Command::new("node")
+        let mut vite = tokio::process::Command::new("deno")
             .args([
+                "run",
+                "-A",
+                "--node-modules-dir=manual",
                 "node_modules/vite/bin/vite.js",
                 "--host",
                 &host,

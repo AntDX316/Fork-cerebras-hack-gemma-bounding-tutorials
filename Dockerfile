@@ -1,9 +1,9 @@
-FROM node:24-bookworm-slim AS ui
+FROM denoland/deno:2.9.6 AS ui
 WORKDIR /src
 COPY package*.json ./
-RUN npm ci
+RUN deno run -A npm:npm@11.6.2 ci --ignore-scripts --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN deno run -A --node-modules-dir=manual node_modules/vite/bin/vite.js build
 
 FROM rust:1.98-bookworm AS backend
 WORKDIR /src
