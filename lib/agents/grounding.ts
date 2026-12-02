@@ -23,6 +23,21 @@ export async function ground(
   metrics: Metrics,
   effort: ReasoningEffort = "low",
 ): Promise<Region[]> {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    const response = await fetch(new URL("/internal/grounding", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ system: groundingSystem(profile), instruction: GROUNDING_USER,
+        images, effort, schema: groundingSchema }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Grounding failed (HTTP ${response.status})`);
+    const result = await response.json();
+    metrics.record("grounding", result, result.clientIndex);
+    return result.regions;
+  }
   const r = await chat({
     messages: [
       { role: "system", content: groundingSystem(profile) },

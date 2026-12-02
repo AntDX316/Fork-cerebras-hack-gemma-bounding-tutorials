@@ -12,11 +12,21 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let req_path = req.uri().path().to_owned();
     let Ok(bytes) = to_bytes(req.into_body(), 32 * 1024 * 1024).await else {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
     let Ok(input) = serde_json::from_slice::<Value>(&bytes) else {
         return StatusCode::BAD_REQUEST.into_response();
+    };
+    let grounding = req_path == "/internal/grounding";
+    let input = if grounding {
+        let Some(body) = crate::grounding::request(&app.model, &input) else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        json!({"body":body})
+    } else {
+        input
     };
     if !input["body"]["messages"].is_array() {
         return StatusCode::BAD_REQUEST.into_response();
@@ -44,7 +54,20 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
                 let Ok(raw) = res.json::<Value>().await else {
                     return StatusCode::BAD_GATEWAY.into_response();
                 };
-                return Json(json!({"content":raw["choices"][0]["message"]["content"].as_str().unwrap_or(""),"timeInfo":raw.get("time_info").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"usage":raw.get("usage").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"clientIndex":index,"raw":raw})).into_response();
+                let content = raw["choices"][0]["message"]["content"]
+                    .as_str()
+                    .unwrap_or("");
+                let mut reply = json!({"timeInfo":raw.get("time_info").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"usage":raw.get("usage").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"clientIndex":index});
+                if grounding {
+                    let Some(regions) = crate::grounding::regions(content) else {
+                        return StatusCode::BAD_GATEWAY.into_response();
+                    };
+                    reply["regions"] = json!(regions);
+                } else {
+                    reply["content"] = json!(content);
+                    reply["raw"] = raw;
+                }
+                return Json(reply).into_response();
             }
             if attempt == 2
                 || !(status.is_server_error() || matches!(status.as_u16(), 408 | 409 | 429))

@@ -1,5 +1,6 @@
 mod chat;
 mod completions;
+mod grounding;
 mod share;
 use axum::{
     Json, Router,
@@ -168,6 +169,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/chat", axum::routing::post(chat::handle))
         .route(
             "/internal/completions",
+            axum::routing::post(completions::handle),
+        )
+        .route(
+            "/internal/grounding",
             axum::routing::post(completions::handle),
         )
         .with_state(state.clone());
