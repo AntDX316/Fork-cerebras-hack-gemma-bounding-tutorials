@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getPreset } from "@/prompts/presets";
 import { orchestrate } from "@/lib/agents/orchestrator";
 import { rateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 
@@ -63,7 +62,7 @@ export async function POST(req: NextRequest) {
       return await fetch(new URL("/internal/analyze", origin), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...parsed.data, preset: getPreset(parsed.data.presetId) }),
+        body: JSON.stringify(parsed.data),
         cache: "no-store",
         signal: req.signal,
       });

@@ -1,6 +1,17 @@
 use super::*;
 use futures_util::{StreamExt, stream};
 
+fn preset(id: Option<&str>) -> Option<&'static Value> {
+    static PRESETS: std::sync::LazyLock<Vec<Value>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../prompts/presets.json"))
+            .expect("valid bundled presets")
+    });
+    let id = id?;
+    PRESETS
+        .iter()
+        .find(|preset| preset["id"].as_str() == Some(id))
+}
+
 async fn stage(
     app: &Probe,
     path: &str,
@@ -39,11 +50,11 @@ pub(super) async fn handle(
     let mut goal = input["goal"].as_str().unwrap_or("").trim();
     let mut warnings = Vec::new();
     let records = Mutex::new(Vec::new());
-    let profile = if input["preset"]["profile"].is_object() {
+    let profile = if let Some(preset) = preset(input["presetId"].as_str()) {
         if goal.is_empty() {
-            goal = input["preset"]["goal"].as_str().unwrap_or("")
+            goal = preset["goal"].as_str().unwrap_or("")
         }
-        input["preset"]["profile"].clone()
+        preset["profile"].clone()
     } else {
         match stage(
             &app,
@@ -114,4 +125,25 @@ pub(super) async fn handle(
         &app,
         json!({"profile":profile,"items":items,"records":records.into_inner().unwrap(),"startedAt":start,"warnings":warnings,"overview":overview.ok(),"presetId":input["presetId"]}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_all_frontend_presets_and_leaves_unknown_goals_to_planner() {
+        for (id, title) in [
+            ("posture", "Form check"),
+            ("fridge", "Nutrition scan"),
+            ("construction", "Assembly guide"),
+            ("gym", "Equipment guide"),
+        ] {
+            let preset = preset(Some(id)).unwrap();
+            assert_eq!(preset["profile"]["title"], title);
+            assert!(!preset["goal"].as_str().unwrap().is_empty());
+        }
+        assert!(preset(None).is_none());
+        assert!(preset(Some("unknown")).is_none());
+    }
 }
