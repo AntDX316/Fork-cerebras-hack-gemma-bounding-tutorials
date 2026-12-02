@@ -10,7 +10,10 @@ fn escape(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-async fn shared(Query(params): Query<HashMap<String, String>>) -> Response {
+async fn shared(
+    axum::Extension(template): axum::Extension<&'static str>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
     let manifest = manifest::load(params.get("d").map(String::as_str)).await;
     let legacy = params.get("img").filter(|s| s.starts_with("https://"));
     let title: String = manifest
@@ -38,7 +41,7 @@ async fn shared(Query(params): Query<HashMap<String, String>>) -> Response {
     let data = json!({"manifest":manifest,"legacyImg":legacy,"title":title})
         .to_string()
         .replace('<', "\\u003c");
-    let Ok(html) = tokio::fs::read_to_string("dist/index.html").await else {
+    let Ok(html) = tokio::fs::read_to_string(template).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     Html(
@@ -75,8 +78,9 @@ async fn share_upload(state: State<Arc<Probe>>, mut req: Request) -> Response {
     share::handle(state, req).await
 }
 
-pub(super) async fn serve(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
-    tokio::fs::metadata("dist/index.html")
+pub(super) async fn serve(args: Vec<String>, dev: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let template = if dev { "index.html" } else { "dist/index.html" };
+    tokio::fs::metadata(template)
         .await
         .map_err(|_| "Run npm run build before starting the Rust server")?;
     let mut host = "0.0.0.0".to_string();
@@ -91,7 +95,12 @@ pub(super) async fn serve(args: Vec<String>) -> Result<(), Box<dyn std::error::E
             _ => return Err(format!("unknown start option {arg}").into()),
         }
     }
-    let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
+    let listener = tokio::net::TcpListener::bind(if dev {
+        ("127.0.0.1", 0)
+    } else {
+        (host.as_str(), port)
+    })
+    .await?;
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/chat", axum::routing::post(chat::handle))
@@ -100,7 +109,29 @@ pub(super) async fn serve(args: Vec<String>) -> Result<(), Box<dyn std::error::E
         .route("/s", get(shared))
         .route("/s/", get(shared))
         .fallback_service(ServeDir::new("dist"))
+        .layer(axum::Extension(template))
         .with_state(Arc::new(Probe::new()));
-    axum::serve(listener, app).await?;
+    if dev {
+        let origin = format!("http://{}", listener.local_addr()?);
+        let mut vite = tokio::process::Command::new("node")
+            .args([
+                "node_modules/vite/bin/vite.js",
+                "--host",
+                &host,
+                "--port",
+                &port.to_string(),
+                "--strictPort",
+            ])
+            .env("VISUAL_COACH_DEV_ORIGIN", origin)
+            .kill_on_drop(true)
+            .spawn()?;
+        tokio::select! {
+            status=vite.wait()=>{if !status?.success(){return Err("Vite exited unsuccessfully".into())}},
+            result=axum::serve(listener,app).into_future()=>result?,
+            _=tokio::signal::ctrl_c()=>{}
+        }
+    } else {
+        axum::serve(listener, app).await?;
+    }
     Ok(())
 }

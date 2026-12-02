@@ -167,16 +167,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let _ = dotenvy::from_filename(".env.local");
     let _ = dotenvy::dotenv();
-    if mode == "start" {
-        return frontend::serve(args.collect()).await;
+    if mode != "health" {
+        return frontend::serve(args.collect(), mode == "dev").await;
     }
-    let address = if mode == "health" {
-        env::var("HEALTH_ADDR").unwrap_or_else(|_| "127.0.0.1:3001".into())
-    } else {
-        "127.0.0.1:0".into()
-    };
+    let address = env::var("HEALTH_ADDR").unwrap_or_else(|_| "127.0.0.1:3001".into());
     let listener = tokio::net::TcpListener::bind(address).await?;
-    let addr = listener.local_addr()?;
     let state = Arc::new(Probe::new());
     let app = Router::new()
         .route("/internal/research", axum::routing::post(research::handle))
@@ -204,19 +199,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             axum::routing::post(completions::handle),
         )
         .with_state(state.clone());
-    let server = axum::serve(listener, app);
-    if mode == "health" {
-        server.await?;
-        return Ok(());
-    }
-    let mut next = tokio::process::Command::new("node")
-        .args(["node_modules/next/dist/bin/next", &mode])
-        .args(args)
-        .env("VISUAL_COACH_HEALTH_ORIGIN", format!("http://{addr}"))
-        .env("VISUAL_COACH_NATIVE_TOKEN", &state.internal_token)
-        .kill_on_drop(true)
-        .spawn()?;
-    tokio::select! {status=next.wait()=>{if !status?.success(){return Err("Next.js exited unsuccessfully".into());}},res=server.into_future()=>res?,_=tokio::signal::ctrl_c()=>{}}
+    axum::serve(listener, app).await?;
     Ok(())
 }
 #[cfg(test)]
