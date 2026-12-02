@@ -13,26 +13,45 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let records = input["records"].as_array();
-    let start = input["startedAt"].as_u64();
-    let key_count = app.keys.len() as u64;
-    let records = records.cloned();
-    match finalize(input) {
-        Some(mut result) => {
-            if let (Some(records), Some(start)) = (records, start) {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis() as u64;
-                result["speed"] = metrics::report(&records, now.saturating_sub(start), key_count);
-            }
-            Json(result).into_response()
-        }
-        None => StatusCode::BAD_REQUEST.into_response(),
+    let now = chrono::Utc::now();
+    let preset = input.get("presetId").cloned().unwrap_or(Value::Null);
+    let Some(result) = response(input, now.timestamp_millis() as u64, app.keys.len() as u64) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if env::var("AUDIT_LOG").as_deref() == Ok("1") {
+        let speed = &result["speed"];
+        println!(
+            "{}",
+            json!({
+                "kind":"visual-coach-analyze","ts":now.to_rfc3339_opts(chrono::SecondsFormat::Millis,true),
+                "mode":result["profile"]["title"],"presetId":preset,
+                "regions":result["annotations"].as_array().map(Vec::len),
+                "tokens":speed["totalTokens"],"tokensPerSecond":speed["tokensPerSecond"],
+                "wallClockMs":speed["wallClockMs"],"keysUsed":speed["keysUsed"]
+            })
+        );
     }
+    Json(result).into_response()
 }
 
-fn finalize(mut input: Value) -> Option<Value> {
+fn response(mut input: Value, now: u64, key_count: u64) -> Option<Value> {
+    let records = input["records"].take();
+    let start = input["startedAt"].as_u64()?;
+    let speed = metrics::report(records.as_array()?, now.saturating_sub(start), key_count);
+    let warnings = input["warnings"].take();
+    let mut result = finalize(&mut input)?;
+    result["profile"] = input["profile"].take();
+    result["speed"] = speed;
+    if warnings
+        .as_array()
+        .is_some_and(|entries| !entries.is_empty())
+    {
+        result["warnings"] = warnings;
+    }
+    Some(result)
+}
+
+fn finalize(input: &mut Value) -> Option<Value> {
     let sequence = input["profile"]["sequence"].as_bool()?;
     let scored = input["profile"]["scored"].as_bool()?;
     let overview = input["overview"].take();
@@ -86,13 +105,29 @@ fn finalize(mut input: Value) -> Option<Value> {
 mod tests {
     use super::*;
     #[test]
+    fn response_matches_frontend_fields() {
+        let input = json!({"profile":{"title":"Guide","sequence":false,"scored":false},"items":[],"startedAt":125,"records":[],"warnings":["Grounding failed"]});
+        let r = response(input.clone(), 225, 1).unwrap();
+        assert_eq!(r["profile"], input["profile"]);
+        assert_eq!(r["warnings"], input["warnings"]);
+        assert_eq!(r["speed"]["wallClockMs"], 100);
+        let mut successful = input;
+        successful["warnings"] = json!([]);
+        assert!(
+            response(successful, 225, 1)
+                .unwrap()
+                .get("warnings")
+                .is_none()
+        );
+    }
+    #[test]
     fn resolves_missing_overview_and_stably_orders_ties() {
-        let result = finalize(json!({"profile":{"scored":true,"sequence":true},"annotations":[{"id":"a","stepOrder":0,"score":1},{"id":"b","stepOrder":2,"score":5},{"id":"c","stepOrder":2,"score":7}]})).unwrap();
+        let result = finalize(&mut json!({"profile":{"scored":true,"sequence":true},"annotations":[{"id":"a","stepOrder":0,"score":1},{"id":"b","stepOrder":2,"score":5},{"id":"c","stepOrder":2,"score":7}]})).unwrap();
         assert_eq!(result["overallScore"], 4.3);
         assert_eq!(result["annotations"][0]["id"], "b");
         assert_eq!(result["annotations"][1]["id"], "c");
         assert_eq!(result["annotations"][2]["stepOrder"], 3);
-        let result = finalize(json!({"profile":{"scored":false,"sequence":false},"annotations":[],"overview":{"overallScore":8,"summary":["ok"],"tip":"tip"}})).unwrap();
+        let result = finalize(&mut json!({"profile":{"scored":false,"sequence":false},"annotations":[],"overview":{"overallScore":8,"summary":["ok"],"tip":"tip"}})).unwrap();
         assert!(result["overallScore"].is_null());
         assert_eq!(result["summary"], json!(["ok"]));
     }
