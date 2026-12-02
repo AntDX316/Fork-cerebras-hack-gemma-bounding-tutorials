@@ -21,6 +21,7 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
     };
     let grounding = req_path == "/internal/grounding";
     let constructor: Option<fn(&str, &Value) -> Option<Value>> = match req_path.as_str() {
+        "/internal/coach" => Some(crate::coach::request),
         "/internal/planner" => Some(crate::planner::request),
         "/internal/overview" => Some(crate::overview::request),
         "/internal/grounding" => Some(crate::grounding::request),
@@ -30,7 +31,7 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
         let Some(body) = build(&app.model, &input) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
-        json!({"body":body})
+        json!({"body":body,"clientIndex":input["clientIndex"]})
     } else {
         input
     };

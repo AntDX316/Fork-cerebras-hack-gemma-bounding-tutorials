@@ -1,6 +1,7 @@
 mod agent_output;
 mod annotation;
 mod chat;
+mod coach;
 mod completions;
 mod finalize;
 mod grounding;
@@ -181,6 +182,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/internal/overview",
             axum::routing::post(completions::handle),
         )
+        .route("/internal/coach", axum::routing::post(completions::handle))
         .route("/api/health", get(health))
         .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))

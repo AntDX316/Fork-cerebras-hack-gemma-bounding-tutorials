@@ -47,6 +47,20 @@ export async function coachRegion(
   metrics: Metrics,
   effort: ReasoningEffort = "low",
 ): Promise<CoachOut> {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    const response = await fetch(new URL("/internal/coach", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profile, goal, region, images, researchContext, clientIndex, effort }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Coaching failed (HTTP ${response.status})`);
+    const result = await response.json();
+    metrics.record(`coach:${region.id}`, result, result.clientIndex);
+    return result.normalized;
+  }
   const r = await chat({
     messages: [
       { role: "system", content: coachSystem(profile, goal) },
