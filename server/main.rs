@@ -1,3 +1,4 @@
+mod agent_output;
 mod chat;
 mod completions;
 mod grounding;

@@ -65,5 +65,6 @@ export async function coachRegion(
     clientIndex,
   });
   metrics.record(`coach:${region.id}`, r, r.clientIndex);
+  if (r.normalized !== undefined) return r.normalized as CoachOut;
   return coerce(parseJson<Partial<CoachOut>>(r.content));
 }

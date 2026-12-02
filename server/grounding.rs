@@ -10,7 +10,7 @@ pub(super) fn request(model: &str, input: &Value) -> Option<Value> {
     )
 }
 
-fn parse(text: &str) -> Option<Value> {
+pub(super) fn parse(text: &str) -> Option<Value> {
     if let Ok(v) = serde_json::from_str(text) {
         return Some(v);
     }

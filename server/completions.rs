@@ -64,6 +64,15 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
                     };
                     reply["regions"] = json!(regions);
                 } else {
+                    let schema = input["body"]["response_format"]["json_schema"]["name"]
+                        .as_str()
+                        .unwrap_or("");
+                    if let Some(output) = crate::agent_output::normalize(schema, content) {
+                        let Some(output) = output else {
+                            return StatusCode::BAD_GATEWAY.into_response();
+                        };
+                        reply["normalized"] = output;
+                    }
                     reply["content"] = json!(content);
                     reply["raw"] = raw;
                 }

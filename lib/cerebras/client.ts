@@ -29,6 +29,7 @@ export interface ChatResult {
   /** Which key-pool index actually served this call (for metrics + spread). */
   clientIndex: number;
   raw: unknown;
+  normalized?: unknown;
 }
 
 export interface ChatParams {

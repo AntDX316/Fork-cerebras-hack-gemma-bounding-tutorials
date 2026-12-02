@@ -47,5 +47,6 @@ export async function plan(
     maxTokens: 1400,
   });
   metrics.record("planner", r, r.clientIndex);
+  if (r.normalized !== undefined) return r.normalized as TaskProfile;
   return normalizeProfile(parseJson<Partial<TaskProfile>>(r.content));
 }

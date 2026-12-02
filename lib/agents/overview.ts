@@ -35,6 +35,7 @@ export async function overview(
     maxTokens: 1200,
   });
   metrics.record("overview", r, r.clientIndex);
+  if (r.normalized !== undefined) return r.normalized as OverviewOut;
   const parsed = parseJson<Partial<OverviewOut>>(r.content);
   return {
     overallScore: Number(parsed.overallScore) || 0,
