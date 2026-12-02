@@ -28,11 +28,8 @@ async fn stage(
     })
 }
 
-pub(super) async fn handle(
-    State(app): State<Arc<Probe>>,
-    headers: HeaderMap,
-    body: axum::body::Bytes,
-) -> Response {
+pub(super) async fn handle(State(app): State<Arc<Probe>>, req: axum::extract::Request) -> Response {
+    let headers = req.headers();
     if headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
@@ -41,6 +38,51 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let ip = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .filter(|s| !s.is_empty())
+        })
+        .or_else(|| {
+            headers
+                .get("cf-connecting-ip")
+                .and_then(|v| v.to_str().ok())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or("unknown");
+    let now = chrono::Utc::now().timestamp_millis() as u64;
+    if let Some(end) = app.limit_window(&format!("analyze:{ip}"), now, 20, 60_000) {
+        let mut response = (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(
+                json!({"error":"Too many analysis requests; please wait a minute and try again."}),
+            ),
+        )
+            .into_response();
+        for (header, value) in [
+            ("retry-after", (end - now).div_ceil(1000)),
+            ("x-ratelimit-limit", 20),
+            ("x-ratelimit-remaining", 0),
+            ("x-ratelimit-reset", end.div_ceil(1000)),
+        ] {
+            response.headers_mut().insert(header, value.into());
+        }
+        return response;
+    }
+    let Ok(body) = axum::body::to_bytes(req.into_body(), 16 * 1024 * 1024).await else {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(json!({"error":"Analysis request too large"})),
+        )
+            .into_response();
+    };
     let input = match analyze_input::parse(&body) {
         Ok(input) => input,
         Err(error) => return error.into_response(),

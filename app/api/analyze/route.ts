@@ -19,6 +19,27 @@ const requestSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  try {
+    const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+    const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+    if (origin && token) {
+      const headers = new Headers({ "Content-Type": "application/json", Authorization: `Bearer ${token}` });
+      for (const key of ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"]) {
+        const value = req.headers.get(key);
+        if (value) headers.set(key, value);
+      }
+      return await fetch(new URL("/internal/analyze", origin), {
+        method: "POST",
+        headers,
+        body: req.body, duplex: "half",
+        cache: "no-store",
+        signal: req.signal,
+      } as RequestInit);
+    }
+  } catch {
+    return NextResponse.json({ error: "Analysis service unavailable" }, { status: 502 });
+  }
+
   const limited = rateLimit(req, {
     keyPrefix: "analyze",
     limit: 20,
@@ -29,22 +50,6 @@ export async function POST(req: NextRequest) {
       { error: "Too many analysis requests; please wait a minute and try again." },
       { status: 429, headers: rateLimitHeaders(limited) },
     );
-  }
-
-  try {
-    const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
-    const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
-    if (origin && token) {
-      return await fetch(new URL("/internal/analyze", origin), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: req.body, duplex: "half",
-        cache: "no-store",
-        signal: req.signal,
-      } as RequestInit);
-    }
-  } catch {
-    return NextResponse.json({ error: "Analysis service unavailable" }, { status: 502 });
   }
 
   let body: unknown;
