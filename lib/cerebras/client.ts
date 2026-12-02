@@ -95,6 +95,18 @@ function buildBody(params: ChatParams) {
 
 /** Single non-streaming completion. Returns content + usage + native time_info. */
 export async function chat(params: ChatParams): Promise<ChatResult> {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    const response = await fetch(new URL("/internal/completions", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ body: buildBody(params), clientIndex: params.clientIndex }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Cerebras completion failed (HTTP ${response.status})`);
+    return (await response.json()) as ChatResult;
+  }
   const pool = getClients();
   const idx = (params.clientIndex ?? nextClientIndex()) % pool.length;
   const client = pool[idx];

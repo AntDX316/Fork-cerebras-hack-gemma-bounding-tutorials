@@ -1,4 +1,5 @@
 mod chat;
+mod completions;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -19,6 +20,7 @@ use std::{
 };
 
 struct Probe {
+    internal_token: String,
     client: reqwest::Client,
     keys: Vec<String>,
     endpoint: String,
@@ -40,6 +42,7 @@ impl Probe {
             env::var("CEREBRAS_BASE_URL").unwrap_or_else(|_| "https://api.cerebras.ai/v1".into());
         Self {
             client: reqwest::Client::new(),
+            internal_token: uuid::Uuid::new_v4().to_string(),
             keys,
             endpoint: format!(
                 "{}/v1/chat/completions",
@@ -157,10 +160,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let listener = tokio::net::TcpListener::bind(address).await?;
     let addr = listener.local_addr()?;
+    let state = Arc::new(Probe::new());
     let app = Router::new()
         .route("/api/health", get(health))
         .route("/api/chat", axum::routing::post(chat::handle))
-        .with_state(Arc::new(Probe::new()));
+        .route(
+            "/internal/completions",
+            axum::routing::post(completions::handle),
+        )
+        .with_state(state.clone());
     let server = axum::serve(listener, app);
     if mode == "health" {
         server.await?;
@@ -170,6 +178,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .args(["node_modules/next/dist/bin/next", &mode])
         .args(args)
         .env("VISUAL_COACH_HEALTH_ORIGIN", format!("http://{addr}"))
+        .env("VISUAL_COACH_NATIVE_TOKEN", &state.internal_token)
         .kill_on_drop(true)
         .spawn()?;
     tokio::select! {status=next.wait()=>{if !status?.success(){return Err("Next.js exited unsuccessfully".into());}},res=server.into_future()=>res?,_=tokio::signal::ctrl_c()=>{}}
