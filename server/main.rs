@@ -1,6 +1,7 @@
 mod agent_output;
 mod chat;
 mod completions;
+mod finalize;
 mod grounding;
 mod research;
 mod share;
@@ -167,6 +168,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(Probe::new());
     let app = Router::new()
         .route("/internal/research", axum::routing::post(research::handle))
+        .route("/internal/finalize", axum::routing::post(finalize::handle))
         .route("/api/health", get(health))
         .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))

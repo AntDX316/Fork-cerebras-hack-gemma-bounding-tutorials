@@ -57,7 +57,7 @@ function buildAnnotation(
 
 /**
  * The multi-agent pipeline:
- *   Planner → Grounding → (Research → Coach) fanned out per region → Sequencer → Overview
+ *   Planner â†’ Grounding â†’ (Research â†’ Coach) fanned out per region â†’ Sequencer â†’ Overview
  * Coordinated here; Cerebras speed is showcased by the parallel coach fan-out.
  */
 export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
@@ -69,7 +69,7 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
   if (images.length === 0) throw new Error("No image provided");
   const primary = images[0];
 
-  // Live/webcam frames pass fast=true → drop reasoning everywhere for minimum
+  // Live/webcam frames pass fast=true â†’ drop reasoning everywhere for minimum
   // latency (the empirical test showed reasoning adds ~250 tok/call).
   const effort: ReasoningEffort = req.fast ? "none" : "low";
 
@@ -108,8 +108,8 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     warnings.push("Grounding failed: " + errMsg(e));
   }
 
-  // 3. Per-region fan-out (Research → Coach) AND the whole-image Overview run
-  // concurrently — Overview only needs regions + image, so there's no reason to
+  // 3. Per-region fan-out (Research â†’ Coach) AND the whole-image Overview run
+  // concurrently â€” Overview only needs regions + image, so there's no reason to
   // wait for the fan-out. Each coach call round-robins across the key pool.
   const fanoutPromise = fanout(
     regions,
@@ -152,6 +152,23 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     .catch((e) => ({ err: e }) as const);
 
   const [built, ovSettled] = await Promise.all([fanoutPromise, overviewPromise]);
+
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    if ("err" in ovSettled) warnings.push("Overview failed: " + errMsg(ovSettled.err));
+    const response = await fetch(new URL("/internal/finalize", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profile, annotations: built, overview: "ov" in ovSettled ? ovSettled.ov : undefined }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Analysis finalization failed (HTTP ${response.status})`);
+    const result = await response.json();
+    const speed = metrics.build(Date.now() - start, clientCount());
+    audit({ mode: profile.title, presetId: req.presetId, regionCount: regions.length, speed });
+    return { ...result, profile, speed, warnings: warnings.length ? warnings : undefined };
+  }
 
   let annotations = built;
   if (profile.sequence) annotations = sequence(annotations);
