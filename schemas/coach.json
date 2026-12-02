@@ -1,0 +1,65 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "coach_item",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "score",
+        "whatGood",
+        "fix",
+        "facts",
+        "stepOrder",
+        "stepAction",
+        "manualRef"
+      ],
+      "properties": {
+        "score": {
+          "type": "number"
+        },
+        "whatGood": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fix": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "value"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "stepOrder": {
+          "type": "integer"
+        },
+        "stepAction": {
+          "type": "string"
+        },
+        "manualRef": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
