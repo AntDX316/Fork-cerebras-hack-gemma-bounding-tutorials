@@ -113,7 +113,7 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
   // wait for the fan-out. Each coach call round-robins across the key pool.
   const fanoutPromise = fanout(
     regions,
-    async (region, clientIndex, index): Promise<Annotation> => {
+    async (region, clientIndex, index) => {
       let researchContext: string | undefined;
       let citations: Citation[] = [];
       // Only the top-K most-relevant regions get a web search (rate/cost).
@@ -139,10 +139,10 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
           metrics,
           effort,
         );
-        return buildAnnotation(region, coach, profile, citations);
+        return { region, coach, citations };
       } catch (e) {
         warnings.push(`Coaching failed for "${region.label}": ${errMsg(e)}`);
-        return buildAnnotation(region, null, profile, citations);
+        return { region, coach: null, citations };
       }
     },
   );
@@ -151,7 +151,7 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     .then((ov) => ({ ov }) as const)
     .catch((e) => ({ err: e }) as const);
 
-  const [built, ovSettled] = await Promise.all([fanoutPromise, overviewPromise]);
+  const [items, ovSettled] = await Promise.all([fanoutPromise, overviewPromise]);
 
   const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
   const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
@@ -160,7 +160,7 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     const response = await fetch(new URL("/internal/finalize", origin), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ profile, annotations: built, overview: "ov" in ovSettled ? ovSettled.ov : undefined }),
+      body: JSON.stringify({ profile, items, overview: "ov" in ovSettled ? ovSettled.ov : undefined }),
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`Analysis finalization failed (HTTP ${response.status})`);
@@ -170,7 +170,7 @@ export async function orchestrate(req: AnalyzeRequest): Promise<AnalyzeResult> {
     return { ...result, profile, speed, warnings: warnings.length ? warnings : undefined };
   }
 
-  let annotations = built;
+  let annotations = items.map(({ region, coach, citations }) => buildAnnotation(region, coach, profile, citations));
   if (profile.sequence) annotations = sequence(annotations);
 
   // 4. Resolve the overview (or fall back to the average coach score).

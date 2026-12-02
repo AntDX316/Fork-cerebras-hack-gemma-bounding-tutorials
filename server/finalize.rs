@@ -23,6 +23,13 @@ fn finalize(mut input: Value) -> Option<Value> {
     let sequence = input["profile"]["sequence"].as_bool()?;
     let scored = input["profile"]["scored"].as_bool()?;
     let overview = input["overview"].take();
+    if let Some(items) = input["items"].as_array() {
+        let built = items
+            .iter()
+            .map(|item| annotation::build(item, &input["profile"]))
+            .collect::<Option<Vec<_>>>()?;
+        input["annotations"] = Value::Array(built);
+    }
     let annotations = input["annotations"].as_array_mut()?;
     if sequence {
         annotations.sort_by(|a, b| {

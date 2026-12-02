@@ -1,4 +1,5 @@
 mod agent_output;
+mod annotation;
 mod chat;
 mod completions;
 mod finalize;
