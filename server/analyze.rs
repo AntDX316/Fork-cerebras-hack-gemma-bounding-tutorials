@@ -38,6 +38,11 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: axum::extract::Re
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    public(State(app), req).await
+}
+
+pub(super) async fn public(State(app): State<Arc<Probe>>, req: axum::extract::Request) -> Response {
+    let headers = req.headers();
     let ip = headers
         .get("x-forwarded-for")
         .and_then(|v| v.to_str().ok())

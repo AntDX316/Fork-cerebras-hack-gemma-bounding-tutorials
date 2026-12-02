@@ -24,9 +24,13 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(url) = params.get("d").and_then(|raw| blob_url(raw)) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
+    match load(params.get("d").map(String::as_str)).await {
+        Some(value) => Json(value).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+pub(super) async fn load(raw: Option<&str>) -> Option<Value> {
+    let url = blob_url(raw?)?;
     static CLIENT: std::sync::LazyLock<reqwest::Client> = std::sync::LazyLock::new(|| {
         reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
@@ -41,18 +45,18 @@ pub(super) async fn handle(
             .expect("manifest HTTP client")
     });
     let Ok(response) = CLIENT.get(url).send().await else {
-        return StatusCode::NOT_FOUND.into_response();
+        return None;
     };
     if !response.status().is_success() {
-        return StatusCode::NOT_FOUND.into_response();
+        return None;
     }
     let Ok(manifest) = response.json::<Value>().await else {
-        return StatusCode::NOT_FOUND.into_response();
+        return None;
     };
     if !manifest["result"].is_object() || manifest["imageUrl"].as_str().is_none_or(str::is_empty) {
-        return StatusCode::NOT_FOUND.into_response();
+        return None;
     }
-    Json(manifest).into_response()
+    Some(manifest)
 }
 
 #[cfg(test)]

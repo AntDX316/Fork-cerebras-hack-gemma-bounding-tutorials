@@ -6,6 +6,7 @@ mod chat;
 mod coach;
 mod completions;
 mod finalize;
+mod frontend;
 mod grounding;
 mod manifest;
 mod metrics;
@@ -166,6 +167,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let _ = dotenvy::from_filename(".env.local");
     let _ = dotenvy::dotenv();
+    if mode == "start" {
+        return frontend::serve(args.collect()).await;
+    }
     let address = if mode == "health" {
         env::var("HEALTH_ADDR").unwrap_or_else(|_| "127.0.0.1:3001".into())
     } else {
