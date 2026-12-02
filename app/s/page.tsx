@@ -27,7 +27,14 @@ async function loadManifest(d: unknown): Promise<ShareManifest | null> {
   if (!url) return null;
   try {
     // Blob URLs are immutable (unique path) — safe to cache.
-    const res = await fetch(url, { cache: "force-cache" });
+    const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+    const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+    const endpoint = origin && token ? new URL("/internal/manifest", origin) : null;
+    endpoint?.searchParams.set("d", url);
+    const res = await fetch(endpoint ?? url, {
+      cache: "force-cache",
+      headers: endpoint ? { Authorization: `Bearer ${token}` } : undefined,
+    });
     if (!res.ok) return null;
     const json = (await res.json()) as ShareManifest;
     if (!json || typeof json !== "object" || !json.result || !json.imageUrl) return null;
