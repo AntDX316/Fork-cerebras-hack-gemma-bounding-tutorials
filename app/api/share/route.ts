@@ -27,6 +27,17 @@ function decodeDataUri(uri: unknown): { buf: Buffer; ext: string; contentType: s
  * to a local download.
  */
 export async function POST(req: NextRequest) {
+  const native = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  if (native) {
+    const headers = new Headers({ "x-share-origin": req.nextUrl.origin });
+    for (const key of ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"]) {
+      const value = req.headers.get(key);
+      if (value) headers.set(key, value);
+    }
+    return fetch(new URL("/api/share", native), {
+      method: "POST", headers, body: req.body, duplex: "half", signal: req.signal,
+    } as RequestInit);
+  }
   // Public surface — cap per-IP uploads so shared links can't be abused.
   const limited = rateLimit(req, { keyPrefix: "share", limit: 12, windowMs: 60_000 });
   if (!limited.ok) {

@@ -1,5 +1,6 @@
 mod chat;
 mod completions;
+mod share;
 use axum::{
     Json, Router,
     extract::{Query, State},
@@ -163,6 +164,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(Probe::new());
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))
         .route(
             "/internal/completions",
