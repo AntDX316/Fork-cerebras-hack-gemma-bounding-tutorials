@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "cargo run --locked -- dev",
     "build": "next build",
-    "start": "next start",
+    "start": "cargo run --release --locked -- start",
     "lint": "eslint"
   },
   "dependencies": {

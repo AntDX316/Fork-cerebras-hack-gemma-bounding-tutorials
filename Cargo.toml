@@ -1,0 +1,16 @@
+[package]
+name="visual-coach-server"
+version="0.1.0"
+edition="2024"
+
+[[bin]]
+name="visual-coach"
+path="server/main.rs"
+
+[dependencies]
+axum="0.8"
+tokio={version="1",features=["full"]}
+reqwest={version="0.12",default-features=false,features=["rustls-tls","json"]}
+serde_json="1"
+base64="0.22"
+dotenvy="0.15"

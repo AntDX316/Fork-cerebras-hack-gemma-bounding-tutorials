@@ -21,6 +21,17 @@ function testImage(): string {
  * provider error text is logged server-side, not returned to the client.
  */
 export async function GET(req: NextRequest) {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  if (origin) {
+    const headers = new Headers();
+    for (const name of ["x-forwarded-for", "x-real-ip", "cf-connecting-ip"]) {
+      const value = req.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    const url = new URL("/api/health", origin);
+    url.search = req.nextUrl.search;
+    return fetch(url, { headers, cache: "no-store", signal: req.signal });
+  }
   const out: Record<string, unknown> = { keysConfigured: clientCount() };
   const live = req.nextUrl.searchParams.get("live") === "1";
   if (!live) {
