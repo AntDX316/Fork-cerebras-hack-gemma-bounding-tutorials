@@ -5,6 +5,7 @@ mod completions;
 mod finalize;
 mod grounding;
 mod metrics;
+mod planner;
 mod research;
 mod share;
 use axum::{
@@ -171,6 +172,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .route("/internal/research", axum::routing::post(research::handle))
         .route("/internal/finalize", axum::routing::post(finalize::handle))
+        .route(
+            "/internal/planner",
+            axum::routing::post(completions::handle),
+        )
         .route("/api/health", get(health))
         .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))

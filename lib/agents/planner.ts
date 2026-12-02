@@ -34,6 +34,20 @@ export async function plan(
   metrics: Metrics,
   effort: ReasoningEffort = "low",
 ): Promise<TaskProfile> {
+  const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+  const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+  if (origin && token) {
+    const response = await fetch(new URL("/internal/planner", origin), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ goal, image, effort }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Planner failed (HTTP ${response.status})`);
+    const result = await response.json();
+    metrics.record("planner", result, result.clientIndex);
+    return result.normalized;
+  }
   const r = await chat({
     messages: [
       { role: "system", content: PLANNER_SYSTEM },

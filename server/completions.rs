@@ -20,7 +20,12 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
         return StatusCode::BAD_REQUEST.into_response();
     };
     let grounding = req_path == "/internal/grounding";
-    let input = if grounding {
+    let input = if req_path == "/internal/planner" {
+        let Some(body) = crate::planner::request(&app.model, &input) else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        json!({"body":body})
+    } else if grounding {
         let Some(body) = crate::grounding::request(&app.model, &input) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
