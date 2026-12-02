@@ -19,8 +19,15 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
     let Ok(input) = serde_json::from_slice::<Value>(&bytes) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    match run(&app, &req_path, input).await {
+        Ok(result) => Json(result).into_response(),
+        Err(status) => status.into_response(),
+    }
+}
+
+pub(super) async fn run(app: &Probe, req_path: &str, input: Value) -> Result<Value, StatusCode> {
     let grounding = req_path == "/internal/grounding";
-    let constructor: Option<fn(&str, &Value) -> Option<Value>> = match req_path.as_str() {
+    let constructor: Option<fn(&str, &Value) -> Option<Value>> = match req_path {
         "/internal/coach" => Some(crate::coach::request),
         "/internal/planner" => Some(crate::planner::request),
         "/internal/overview" => Some(crate::overview::request),
@@ -29,17 +36,17 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
     };
     let input = if let Some(build) = constructor {
         let Some(body) = build(&app.model, &input) else {
-            return StatusCode::BAD_REQUEST.into_response();
+            return Err(StatusCode::BAD_REQUEST);
         };
         json!({"body":body,"clientIndex":input["clientIndex"]})
     } else {
         input
     };
     if !input["body"]["messages"].is_array() {
-        return StatusCode::BAD_REQUEST.into_response();
+        return Err(StatusCode::BAD_REQUEST);
     }
     if app.keys.is_empty() {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     let index = input["clientIndex"]
         .as_u64()
@@ -59,7 +66,7 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
             let status = res.status();
             if status.is_success() {
                 let Ok(raw) = res.json::<Value>().await else {
-                    return StatusCode::BAD_GATEWAY.into_response();
+                    return Err(StatusCode::BAD_GATEWAY);
                 };
                 let content = raw["choices"][0]["message"]["content"]
                     .as_str()
@@ -67,7 +74,7 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
                 let mut reply = json!({"timeInfo":raw.get("time_info").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"usage":raw.get("usage").filter(|v|!v.is_null()).cloned().unwrap_or(json!({})),"clientIndex":index});
                 if grounding {
                     let Some(regions) = crate::grounding::regions(content) else {
-                        return StatusCode::BAD_GATEWAY.into_response();
+                        return Err(StatusCode::BAD_GATEWAY);
                     };
                     reply["regions"] = json!(regions);
                 } else {
@@ -76,19 +83,19 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
                         .unwrap_or("");
                     if let Some(output) = crate::agent_output::normalize(schema, content) {
                         let Some(output) = output else {
-                            return StatusCode::BAD_GATEWAY.into_response();
+                            return Err(StatusCode::BAD_GATEWAY);
                         };
                         reply["normalized"] = output;
                     }
                     reply["content"] = json!(content);
                     reply["raw"] = raw;
                 }
-                return Json(reply).into_response();
+                return Ok(reply);
             }
             if attempt == 2
                 || !(status.is_server_error() || matches!(status.as_u16(), 408 | 409 | 429))
             {
-                return status.into_response();
+                return Err(status);
             }
             if let Some(seconds) = res
                 .headers()
@@ -100,9 +107,9 @@ pub(super) async fn handle(State(app): State<Arc<Probe>>, req: Request) -> Respo
                 delay = Duration::from_secs(seconds);
             }
         } else if attempt == 2 {
-            return StatusCode::BAD_GATEWAY.into_response();
+            return Err(StatusCode::BAD_GATEWAY);
         }
         tokio::time::sleep(delay).await;
     }
-    StatusCode::BAD_GATEWAY.into_response()
+    Err(StatusCode::BAD_GATEWAY)
 }

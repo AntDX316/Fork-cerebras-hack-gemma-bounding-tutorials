@@ -1,0 +1,117 @@
+use super::*;
+use futures_util::{StreamExt, stream};
+
+async fn stage(
+    app: &Probe,
+    path: &str,
+    name: &str,
+    input: Value,
+    records: &Mutex<Vec<Value>>,
+) -> Result<Value, StatusCode> {
+    let mut reply = completions::run(app, path, input).await?;
+    records.lock().unwrap().push(json!({"agent":name,"usage":reply["usage"],"timeInfo":reply["timeInfo"],"clientIndex":reply["clientIndex"]}));
+    Ok(if path == "/internal/grounding" {
+        reply["regions"].take()
+    } else {
+        reply["normalized"].take()
+    })
+}
+
+pub(super) async fn handle(
+    State(app): State<Arc<Probe>>,
+    headers: HeaderMap,
+    Json(input): Json<Value>,
+) -> Response {
+    if headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        != Some(&app.internal_token)
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let start = chrono::Utc::now().timestamp_millis();
+    let Some(images) = input["images"].as_array().filter(|a| !a.is_empty()) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let primary = &images[0];
+    let effort = if input["fast"] == true { "none" } else { "low" };
+    let mut goal = input["goal"].as_str().unwrap_or("").trim();
+    let mut warnings = Vec::new();
+    let records = Mutex::new(Vec::new());
+    let profile = if input["preset"]["profile"].is_object() {
+        if goal.is_empty() {
+            goal = input["preset"]["goal"].as_str().unwrap_or("")
+        }
+        input["preset"]["profile"].clone()
+    } else {
+        match stage(
+            &app,
+            "/internal/planner",
+            "planner",
+            json!({"goal":goal,"image":primary,"effort":effort}),
+            &records,
+        )
+        .await
+        {
+            Ok(profile) => profile,
+            Err(e) => {
+                warnings.push(format!("Planner failed, using default profile: {e}"));
+                json!({"title":if goal.is_empty(){"Visual guide"}else{goal},"targetDescription":if goal.is_empty(){"the main objects of interest in the image".to_owned()}else{format!("the things relevant to: {goal}")},"renderStyle":"dots","scored":false,"scoreLabel":"","sequence":false,"research":false,"summaryLabel":"Key observations"})
+            }
+        }
+    };
+    let detected = stage(
+        &app,
+        "/internal/grounding",
+        "grounding",
+        json!({"target":profile["targetDescription"],"images":images,"effort":effort}),
+        &records,
+    )
+    .await;
+    let regions = match detected {
+        Ok(Value::Array(regions)) => regions,
+        Err(e) => {
+            warnings.push(format!("Grounding failed: {e}"));
+            vec![]
+        }
+        _ => vec![],
+    };
+    let overview = stage(
+        &app,
+        "/internal/overview",
+        "overview",
+        json!({"profile":profile,"goal":goal,"regions":regions,"image":primary,"effort":effort}),
+        &records,
+    );
+    let workers = (app.keys.len() * 2).clamp(4, 8);
+    let work=stream::iter(regions.into_iter().enumerate()).map(|(i,region)|{
+        let app=&app;let profile=&profile;let records=&records;
+        async move {
+            let label=region["label"].as_str().unwrap_or("");
+            let research=if i<4 && profile["research"]==true{
+                research::search(app,label,if goal.is_empty(){profile["title"].as_str().unwrap_or("")}else{goal}).await.unwrap_or_default()
+            }else{Value::Null};
+            let name=format!("coach:{}",region["id"].as_str().unwrap_or(""));
+            let coach=stage(app,"/internal/coach",&name,json!({"region":region,"profile":profile,"images":images,"goal":goal,"researchContext":research["context"],"clientIndex":i%app.keys.len().max(1),"effort":effort}),records).await;
+            let warning=coach.as_ref().err().map(|e|format!("Coaching failed for \"{label}\": {e}"));
+            (i,json!({"region":region,"coach":coach.ok(),"citations":research["citations"].as_array().cloned().unwrap_or_default()}),warning)
+        }
+    }).buffer_unordered(workers).collect::<Vec<_>>();
+    let (mut built, overview) = tokio::join!(work, overview);
+    built.sort_by_key(|(i, _, _)| *i);
+    let items: Vec<_> = built
+        .into_iter()
+        .map(|(_, item, warning)| {
+            warnings.extend(warning);
+            item
+        })
+        .collect();
+    if let Err(e) = &overview {
+        warnings.push(format!("Overview failed: {e}"))
+    }
+    finalize::finish(
+        &app,
+        json!({"profile":profile,"items":items,"records":records.into_inner().unwrap(),"startedAt":start,"warnings":warnings,"overview":overview.ok(),"presetId":input["presetId"]}),
+    )
+}

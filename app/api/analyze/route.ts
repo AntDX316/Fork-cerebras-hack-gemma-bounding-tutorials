@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getPreset } from "@/prompts/presets";
 import { orchestrate } from "@/lib/agents/orchestrator";
 import { rateLimit, rateLimitHeaders } from "@/lib/rate-limit";
 
@@ -56,6 +57,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const origin = process.env.VISUAL_COACH_HEALTH_ORIGIN;
+    const token = process.env.VISUAL_COACH_NATIVE_TOKEN;
+    if (origin && token) {
+      return await fetch(new URL("/internal/analyze", origin), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...parsed.data, preset: getPreset(parsed.data.presetId) }),
+        cache: "no-store",
+        signal: req.signal,
+      });
+    }
     const result = await orchestrate(parsed.data);
     return NextResponse.json(result);
   } catch (e) {

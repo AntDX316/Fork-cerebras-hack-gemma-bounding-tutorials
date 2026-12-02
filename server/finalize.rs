@@ -13,6 +13,10 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    finish(&app, input)
+}
+
+pub(super) fn finish(app: &Probe, input: Value) -> Response {
     let now = chrono::Utc::now();
     let preset = input.get("presetId").cloned().unwrap_or(Value::Null);
     let Some(result) = response(input, now.timestamp_millis() as u64, app.keys.len() as u64) else {

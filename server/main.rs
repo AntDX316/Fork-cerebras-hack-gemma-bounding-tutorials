@@ -1,4 +1,5 @@
 mod agent_output;
+mod analyze;
 mod annotation;
 mod chat;
 mod coach;
@@ -183,6 +184,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             axum::routing::post(completions::handle),
         )
         .route("/internal/coach", axum::routing::post(completions::handle))
+        .route(
+            "/internal/analyze",
+            axum::routing::post(analyze::handle)
+                .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
         .route("/api/health", get(health))
         .route("/api/share", axum::routing::post(share::handle))
         .route("/api/chat", axum::routing::post(chat::handle))

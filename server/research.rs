@@ -57,27 +57,37 @@ pub(super) async fn handle(
     {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let q = query(
+    match search(
+        &app,
         input["label"].as_str().unwrap_or(""),
         input["intent"].as_str().unwrap_or(""),
-    );
+    )
+    .await
+    {
+        Some(result) => Json(result).into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+pub(super) async fn search(app: &Probe, label: &str, intent: &str) -> Option<Value> {
+    let q = query(label, intent);
     let Ok(key) = env::var("EXA_API_KEY") else {
-        return StatusCode::NO_CONTENT.into_response();
+        return None;
     };
     if q.is_empty() || key.trim().is_empty() {
-        return StatusCode::NO_CONTENT.into_response();
+        return None;
     }
     let Ok(res) = app.client.post("https://api.exa.ai/search").header("x-api-key",key)
         .timeout(std::time::Duration::from_secs(30))
-        .json(&json!({"query":q,"numResults":3,"contents":{"text":{"maxCharacters":600},"summary":{}}})).send().await else {return StatusCode::NO_CONTENT.into_response()};
+        .json(&json!({"query":q,"numResults":3,"contents":{"text":{"maxCharacters":600},"summary":{}}})).send().await else {return None};
     if res.status().is_success() {
         if let Ok(raw) = res.json::<Value>().await {
             if let Some(result) = normalize(&raw) {
-                return Json(result).into_response();
+                return Some(result);
             }
         }
     }
-    StatusCode::NO_CONTENT.into_response()
+    None
 }
 
 #[cfg(test)]
