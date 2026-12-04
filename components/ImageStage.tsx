@@ -347,7 +347,6 @@ export function ImageStage({
         >
           {/* World layer: image + markers transform together for zoom/pan. */}
           <div className="absolute inset-0" style={worldTransform}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
               alt="Scene being analyzed"
@@ -474,7 +473,6 @@ export function ImageStage({
           <div className="absolute left-2 top-2 z-10 rounded-md bg-slate-900/80 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
             Reference / manual
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={manualSrc} alt="Reference manual" className="block w-full" />
           {activeManualRef && (
             <div

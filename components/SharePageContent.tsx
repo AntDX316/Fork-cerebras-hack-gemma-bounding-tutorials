@@ -36,7 +36,6 @@ export function SharePageContent({ manifest, legacyImg, title }: {
           />
         ) : legacyImg ? (
           // Backward-compatible static render for older share links.
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={legacyImg}
             alt={title}

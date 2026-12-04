@@ -1,6 +1,7 @@
 *
 !package.json
-!package-lock.json
+!deno.json
+!deno.lock
 !Cargo.toml
 !Cargo.lock
 !app/

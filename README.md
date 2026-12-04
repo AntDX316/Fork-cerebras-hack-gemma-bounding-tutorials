@@ -17,7 +17,7 @@ works for bike repair, wiring, plating a dish, plant health â€” whatever yo
 photo / webcam frame (base64, in-memory only â€” never uploaded to any host)
         â”‚  POST /api/analyze
         â–¼
-ORCHESTRATOR  (lib/agents/orchestrator.ts)
+ORCHESTRATOR  (server/analyze.rs)
   1. PLANNER      â†’ TaskProfile (renderStyle, scored?, sequence?, research?, targetDescription)
   2. GROUNDING    â†’ regions[] with box_2d [y1,x1,y2,x2] on a 0..1000 grid
   3. FAN-OUT per region, round-robin across API keys (the speed showcase):
@@ -34,12 +34,12 @@ AnalyzeResult â†’ SVG/HTML overlay (dots, regions, tooltips, step timeline)
 
 ## Setup
 
-Local development requires Cargo and Deno 2.9 alongside npm for dependency installation.
+Local development requires Cargo and Deno 2.9.
 
 ```bash
-npm install
+deno task setup
 cp .env.example .env.local   # then fill in your keys
-npm run dev                   # http://localhost:3000
+deno task dev                   # http://localhost:3000
 ```
 
 ### Environment (`.env.local`)
@@ -47,7 +47,7 @@ npm run dev                   # http://localhost:3000
 | Var | Purpose |
 | --- | --- |
 | `CEREBRAS_API_KEYS` | Your Cerebras key. **Comma-separate multiple keys** (yours + teammates') to widen the parallel fan-out window. `CEREBRAS_API_KEY` (singular) also works. |
-| `CEREBRAS_BASE_URL` | `https://api.cerebras.ai/v1` (the `/v1` is stripped automatically for the native SDK). |
+| `CEREBRAS_BASE_URL` | `https://api.cerebras.ai/v1`. |
 | `CEREBRAS_MODEL` | `gemma-4-31b` |
 | `CEREBRAS_MAX_TOKENS` | default `max_completion_tokens` |
 | `EXA_API_KEY` | web search for the Research agent |
@@ -73,7 +73,7 @@ The PNG, copy, and JSON actions run entirely in the browser. By default, images 
 # Cerebras: text, image passthrough, structured outputs, grounding, reasoning
 cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin verify-cerebras
 
-# Full pipeline against a running server (start `npm run dev` first)
+# Full pipeline against a running server (start `deno task dev` first)
 cargo run --locked --manifest-path scripts/probe-reasoning/Cargo.toml --bin smoke-test
 ```
 

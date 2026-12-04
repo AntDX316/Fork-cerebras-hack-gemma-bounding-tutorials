@@ -1,9 +1,9 @@
 FROM denoland/deno:2.9.6 AS ui
 WORKDIR /src
-COPY package*.json ./
-RUN deno run -A npm:npm@11.6.2 ci --ignore-scripts --no-audit --no-fund
+COPY package.json deno.json deno.lock ./
+RUN deno task setup
 COPY . .
-RUN deno run -A --node-modules-dir=manual node_modules/vite/bin/vite.js build
+RUN deno task build
 
 FROM rust:1.98-bookworm AS backend
 WORKDIR /src

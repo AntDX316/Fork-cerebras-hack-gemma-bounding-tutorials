@@ -54,7 +54,6 @@ export function PhotoUpload({ onImages }: { onImages: (imgs: string[]) => void }
       {thumbs.length > 0 && (
         <div className="mt-2 flex gap-2">
           {thumbs.map((t, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               key={i}
               src={t}

@@ -1,0 +1,9 @@
+{
+  "nodeModulesDir": "manual",
+  "tasks": {
+    "setup": "deno install --frozen --node-modules-linker=hoisted",
+    "dev": "cargo run --locked -- dev",
+    "build": "deno run -A --frozen node_modules/vite/bin/vite.js build",
+    "lint": "deno run -A --frozen node_modules/eslint/bin/eslint.js ."
+  }
+}
